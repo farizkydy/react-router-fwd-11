@@ -37,8 +37,13 @@ function App() {
               </Route>
             </Route>
         */}
+        {/*
+          /dashboard butuh login DAN dilarang untuk role 'editor'.
+          allowedRoles mendaftar role yang BOLEH masuk; karena kita ingin
+          memblok 'editor' saja, kita cantumkan semua role lainnya.
+        */}
         <Route element={
-          <ProtectedRoute />
+          <ProtectedRoute allowedRoles={["admin", "user"]} />
         }>
           <Route path="/dashboard" element={<DashboardLayout />}>
             <Route index element={<DashboardHome />} />
