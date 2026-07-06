@@ -1,0 +1,31 @@
+/* Styling untuk shell aplikasi + halaman placeholder di branch `main`.
+   Komponen navigasi (navbar, sidebar aktif, dll.) ditambahkan di branch 01. */
+
+.app-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 1rem 1.5rem;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-h);
+}
+
+.app-placeholder {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 2rem;
+  gap: 0.4rem;
+  max-width: 560px;
+  margin: 0 auto;
+}
+.app-placeholder h1 {
+  font-size: 1.6rem;
+}
+.app-cmd {
+  text-align: left;
+  margin: 0.5rem 0 0;
+}
