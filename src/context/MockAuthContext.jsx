@@ -2,12 +2,24 @@
    Context + hook sengaja satu file (sesuai pola AuthContext di materi). */
 import { createContext, useContext, useState } from "react";
 
-// ⚠️ Mock autentikasi untuk branch 02.
-// TODO branch 03: ganti seluruh file ini dengan AuthProvider sungguhan
-// (login/logout memakai API + token + persist session ke localStorage).
+// ⚠️ Autentikasi masih MOCK di branch ini (loginAs + DevRoleSwitcher).
 //
-// Untuk berlatih ProtectedRoute tanpa backend, gunakan tombol di
-// <DevRoleSwitcher /> untuk berganti role (tamu / user / editor / admin).
+// TODO branch 03: ubah menjadi AuthProvider sungguhan. Lihat HINTS.md.
+//   1. isLoading jadi state async: const [isLoading, setIsLoading] = useState(true)
+//   2. Tambah restoreSession di useEffect (jalan sekali saat mount):
+//        - baca token: localStorage.getItem("accessToken")
+//        - kalau ada token -> fetchProfileApi(token) berhasil: setUser(...)
+//          gagal: localStorage.removeItem("accessToken")
+//        - akhirnya setIsLoading(false)
+//        (Versi axios: pakai src/api/axiosInstance.js -> api.get("/auth/me"))
+//   3. Ganti loginAs mock -> async login({ email, password }):
+//        const { token, user } = await loginApi({ email, password });
+//        localStorage.setItem("accessToken", token);
+//        setUser(user);
+//   4. logout juga hapus token: localStorage.removeItem("accessToken")
+//
+// PENTING: bidang { user, isAuthenticated, isLoading, logout } dipakai
+// ProtectedRoute. Jaga supaya tetap ada agar proteksi tetap jalan.
 
 const ROLES = {
   admin: { id: "u-1", name: "Andi Admin", email: "admin@shop.test", role: "admin" },
@@ -18,19 +30,20 @@ const ROLES = {
 const AuthContext = createContext(null);
 
 export function MockAuthProvider({ children }) {
-  // null = belum login (tamu)
   const [user, setUser] = useState(null);
+  // TODO branch 03: ganti jadi async + restoreSession (lihat atas).
+  const [isLoading] = useState(false);
 
+  // MOCK — hapus setelah login sungguhan jadi:
   const loginAs = (role) => setUser(ROLES[role] ?? null);
-  const logout = () => setUser(null);
 
-  const value = {
-    user,
-    isAuthenticated: !!user,
-    isLoading: false, // mock: pengecekan seketika. Branch 03 akan jadi async.
-    loginAs, // dev-only; branch 03 menggantinya dengan login(credentials)
-    logout,
-  };
+  // TODO branch 03: ganti jadi async function login({ email, password }) { ... }
+  function logout() {
+    // TODO branch 03: localStorage.removeItem("accessToken");
+    setUser(null);
+  }
+
+  const value = { user, isAuthenticated: !!user, isLoading, loginAs, logout };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

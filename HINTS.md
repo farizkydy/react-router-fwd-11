@@ -1,150 +1,195 @@
-# HINTS — 02 Protecting Routes
+# HINTS — 03 Handle Authentication Routing
 
-> Routing dasar sudah jalan di branch ini. Sekarang kamu membatasi siapa boleh
-> membuka halaman apa. Kerjakan `// TODO` **(branch 02)**.
-> **Solusi lengkap ada di branch `03-auth-routing`.**
+> Proteksi route (ProtectedRoute/PublicOnlyRoute) sudah jalan di branch ini
+> memakai **mock** auth. Sekarang ganti mock itu dengan **autentikasi sungguhan**:
+> token, persist session, login form, dan interceptor 401.
+> Kerjakan `// TODO` **(branch 03)**. **Solusi ada di branch `04-caching`.**
 
 ## Tujuan
 
-Membuat pola proteksi route di sisi **client**: `ProtectedRoute` (harus login +
-boleh berbasis role) dan `PublicOnlyRoute` (jangan biarkan user yang sudah login
-membuka halaman login).
+Mengelola alur autentikasi: login → simpan token → restore session saat refresh →
+logout bersih → arahkan ulang saat token kedaluwarsa (401).
 
-API utama: `Navigate`, `Outlet`, `useLocation` (dari react-router-dom) + `useAuth`
-(dari `MockAuthContext`).
+Konsep kunci: **AuthContext sebagai single source of truth** — semua komponen
+mengambil status login dari satu tempat (`useAuth`), tanpa prop-drilling.
 
-> ⚠️ Proteksi client hanya soal **UX**. Keamanan sungguhnya tetap harus divalidasi
-> di backend. Jangan percaya role di client untuk melindungi data.
+File utama: `src/context/MockAuthContext.jsx` (akan kamu ubah jadi AuthProvider
+sungguhan), `src/pages/Login.jsx`, `src/api/axiosInstance.js`.
 
-Cara menguji tanpa backend: pakai tombol **DEV · masuk sebagai** di kanan atas
-navbar untuk berganti role (User / Editor / Admin / Keluar).
+> Setelah AuthProvider sungguhan jalan, **hapus `loginAs` & `DevRoleSwitcher`**.
+
+Akun demo (mock): `admin@shop.test/admin123`, `editor@shop.test/editor123`, `user@shop.test/user123`.
 
 ---
 
-## 1. `ProtectedRoute` — `src/components/ProtectedRoute.jsx`
+## 1. `restoreSession` + `isLoading` (MockAuthContext.jsx)
 
-**Level 1 — Konsep.** Sebelum child route dirender, cek dulu: sedang loading?
-sudah login? role-nya boleh? Kalau tidak lolos, arahkan (redirect) ke halaman lain.
+**Level 1 — Konsep.** Saat halaman di-refresh, state React hilang. Agar user
+tidak "ke-logout" begitu refresh, cek apakah ada token tersimpan lalu muat ulang
+profil user. Lakukan ini sekali saat aplikasi pertama jalan.
 
-**Level 2 — API.** Baca auth dari `useAuth()` dan lokasi dari `useLocation()`.
-- `isLoading` → tampilkan spinner (mencegah "flicker" redirect).
-- belum login → `<Navigate to="/login" state={{ from: location }} replace />`.
-- `allowedRoles` ada & `user.role` tidak termasuk → `<Navigate to="/unauthorized" replace />`.
-- lolos → `<Outlet />`.
+**Level 2 — API.** Tambah `useEffect` di provider. Baca token dari
+`localStorage.getItem("accessToken")`. Kalau ada, panggil `fetchProfileApi(token)`;
+kalau gagal, hapus token. Gunakan `isLoading` agar ProtectedRoute tidak salah
+redirect saat pengecekan belum selesai.
 
 **Level 3 — Sketsa.**
 ```jsx
-import { Navigate, Outlet, useLocation } from "react-router-dom";
+const [user, setUser] = useState(null);
+const [isLoading, setIsLoading] = useState(true);
+
+useEffect(() => {
+  let active = true;
+  async function restoreSession() {
+    const token = localStorage.getItem("accessToken");
+    if (!token) return setIsLoading(false);
+    try {
+      setUser(await fetchProfileApi(token));
+    } catch {
+      localStorage.removeItem("accessToken");
+    } finally {
+      if (active) setIsLoading(false);
+    }
+  }
+  restoreSession();
+  return () => { active = false; };
+}, []);
+```
+Ingat `import { useEffect } from "react"` dan `fetchProfileApi` dari mockApi.
+
+---
+
+## 2. `login` + simpan token (ganti `loginAs`)
+
+**Level 1 — Konsep.** Login mengirim kredensial, menerima token + user, lalu
+menyimpan token agar session bertala di refresh.
+
+**Level 2 — API.** Ganti `loginAs` mock dengan `async login({ email, password })`.
+Pakai `loginApi` dari mockApi, simpan token via `localStorage.setItem`.
+
+**Level 3 — Sketsa.**
+```jsx
+async function login({ email, password }) {
+  const { token, user } = await loginApi({ email, password });
+  localStorage.setItem("accessToken", token);
+  setUser(user);
+}
+```
+(Pakai axios? Ganti `loginApi(...)` dengan `api.post("/auth/login", { email, password })`
+lalu ambil `res.data`. Lihat `src/api/axiosInstance.js`.)
+
+---
+
+## 3. Login form + redirect ke halaman asal (Login.jsx)
+
+**Level 1 — Konsep.** Setelah login berhasil, user harus kembali ke halaman yang
+tadinya ingin ia buka (disimpan di `location.state.from` oleh ProtectedRoute).
+
+**Level 2 — API.** Form `email` + `password` → `await login(...)` →
+`navigate(from, { replace: true })` di mana `from = location.state?.from?.pathname || "/dashboard"`.
+
+**Level 3 — Sketsa.**
+```jsx
+import { useState } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/MockAuthContext";
 
-function ProtectedRoute({ allowedRoles }) {
-  const { user, isAuthenticated, isLoading } = useAuth();
+function Login() {
+  const { login } = useAuth();
+  const navigate = useNavigate();
   const location = useLocation();
+  const from = location.state?.from?.pathname || "/dashboard";
+  const [form, setForm] = useState({ email: "", password: "" });
+  const [error, setError] = useState(null);
 
-  if (isLoading) return <p className="status">Memuat…</p>;
-  if (!isAuthenticated)
-    return <Navigate to="/login" state={{ from: location }} replace />;
-  if (allowedRoles && !allowedRoles.includes(user.role))
-    return <Navigate to="/unauthorized" replace />;
+  async function handleSubmit(e) {
+    e.preventDefault();
+    try {
+      await login(form);
+      navigate(from, { replace: true });
+    } catch (err) {
+      setError(err.message);
+    }
+  }
 
-  return <Outlet />;
+  return (
+    <form className="page" onSubmit={handleSubmit}>
+      <h1>Masuk</h1>
+      <input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })}
+        placeholder="email" type="email" />
+      <input value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })}
+        placeholder="password" type="password" />
+      <button className="button button--primary" type="submit">Masuk</button>
+      {error && <p className="status error">{error}</p>}
+    </form>
+  );
 }
-export default ProtectedRoute;
 ```
-
-**Kenapa `state={{ from: location }}`?** Supaya setelah login berhasil user bisa
-dikembalikan ke halaman yang asal mau dibuka. (Alur kembali itu sendiri diselesaikan di branch 03.)
-
-**Kenapa `isLoading` penting?** Saat halaman baru di-refresh, pengecekan auth
-belum tentu selesai. Tanpa `isLoading`, user yang sebenarnya sudah login bisa
-sempat di-redirect ke `/login` (flicker).
 
 ---
 
-## 2. Bungkus `/dashboard` dengan `ProtectedRoute` (App.jsx)
+## 4. `logout` bersih + (nanti) bersihkan cache
 
-**Level 1 — Konsep.** Satu `ProtectedRoute` cukup melindungi banyak route
-sekaligus — taruh ia sebagai parent route.
+**Level 1 — Konsep.** Logout harus menghapus token agar user berikutnya di
+perangkat yang sama tidak "kebawa" sesi lama.
 
-**Level 2 — API.** Jadikan `<Route element={<ProtectedRoute />}>` sebagai
-pembungkus, dan pindahkan route `/dashboard` beserta anak-anaknya ke dalamnya.
-
-**Level 3 — Sketsa.**
-```jsx
-<Route element={<ProtectedRoute />}>
-  <Route path="/dashboard" element={<DashboardLayout />}>
-    <Route index element={<DashboardHome />} />
-    <Route path="orders" element={<Orders />} />
-    <Route path="orders/:orderId" element={<OrderDetail />} />
-  </Route>
-</Route>
-```
-Coba: belum login → buka `/dashboard` → harus diredirect ke `/login`.
+**Level 2 — API.** `localStorage.removeItem("accessToken")` lalu `setUser(null)`.
+(Cabang 04 menambah `queryClient.clear()` untuk cache data.)
 
 ---
 
-## 3. `PublicOnlyRoute` — `src/components/PublicOnlyRoute.jsx` (+ bungkus `/login`)
+## 5. Axios interceptor 401 — `src/api/axiosInstance.js`
 
-**Level 1 — Konsep.** Kebalikan ProtectedRoute: kalau user sudah login dan
-membuka `/login`, arahkan dia ke `/dashboard`.
+**Level 1 — Konsep.** Token bisa kedaluwarsa saat user masih aktif. Daripada
+menunggu user klik sesuatu yang error, tangani 401 secara global: bersihkan token
++ arahkan ke /login.
 
-**Level 2 — API.** Sama baca `useAuth()`. Jika `isAuthenticated` →
-`<Navigate to="/dashboard" replace />`, selain itu `<Outlet />`.
+**Level 2 — API.** `api.interceptors.response.use(onFulfilled, onRejected)`. Di
+`onRejected`, kalau `error.response?.status === 401`, hapus token dan
+`window.location.href = "/login"`.
 
-**Level 3 — Sketsa.**
-```jsx
-import { Navigate, Outlet } from "react-router-dom";
-import { useAuth } from "../context/MockAuthContext";
-
-function PublicOnlyRoute() {
-  const { isAuthenticated, isLoading } = useAuth();
-  if (isLoading) return <p className="status">Memuat…</p>;
-  if (isAuthenticated) return <Navigate to="/dashboard" replace />;
-  return <Outlet />;
-}
-export default PublicOnlyRoute;
+**Level 3 — Sketsa.** (lihat juga komentar TODO di axiosInstance.js)
+```js
+api.interceptors.response.use(
+  (res) => res,
+  (error) => {
+    if (error.response?.status === 401) {
+      localStorage.removeItem("accessToken");
+      window.location.href = "/login";
+    }
+    return Promise.reject(error);
+  }
+);
 ```
-Lalu di App.jsx: `<Route element={<PublicOnlyRoute />}><Route path="/login" element={<Login />} /></Route>`.
+Supaya interceptor ini berfungsi, AuthContext harus memakai instance `api` ini
+(mis. `api.get("/auth/me")` saat restoreSession).
 
 ---
 
-## 4. 🧪 Latihan "Role Editor" — `/admin` khusus admin
+## 🧪 Latihan slide 38 — Auto-redirect saat token expired
 
-**Tugas (sesuai slide):**
-- Tambahkan route `/admin` yang HANYA boleh dibuka `admin`.
-- Seorang **editor** boleh membuka `/dashboard/orders`.
-- Editor **tidak boleh** membuka `/admin` → harus diredirect ke `/unauthorized`.
+**Tugas:**
+1. Token expired (401) → redirect otomatis ke `/login`.
+2. Setelah login berhasil → kembali ke **halaman terakhir** yang dimaksud.
 
-**Level 1 — Konsep.** `ProtectedRoute` sudah mendukung `allowedRoles`. Pakai itu
-untuk membatasi `/admin` hanya untuk admin.
-
-**Level 2 — API.** Bungkus `/admin` dengan
-`<ProtectedRoute allowedRoles={["admin"]} />`.
-
-**Level 3 — Sketsa.**
-```jsx
-<Route element={<ProtectedRoute allowedRoles={["admin"]} />}>
-  <Route path="/admin" element={<Admin />} />
-</Route>
-```
-
-**Uji:**
-1. Masuk sebagai **editor** → buka `/dashboard/orders` → ✅ boleh.
-2. Masih sebagai editor → buka `/admin` → harusnya ✅ redirect ke `/unauthorized`.
-3. Masuk sebagai **admin** → buka `/admin` → ✅ muncul.
+**Cara menguji (mock):** setelah login, pakai DevTools → Application → Local
+Storage → hapus/ubah `accessToken`, lalu pindah-pindah route atau muat ulang.
+Panggilan `/auth/me` berikutnya harus 401 → kamu otomatis diarahkan ke `/login`,
+dan `from` menyimpan halaman terakhir.
 
 ---
 
 ## ✅ Ceklis selesai
 
-- [ ] `ProtectedRoute` mengecek `isLoading`, `isAuthenticated`, dan `allowedRoles`.
-- [ ] Belum login akses `/dashboard` → redirect `/login` (membawa `state.from`).
-- [ ] `/admin` hanya untuk `admin`; editor → `/unauthorized`.
-- [ ] `/login` tidak bisa dibuka user yang sudah login (PublicOnlyRoute).
-- [ ] Tidak ada data rahasia yang benar-benar aman — ingat ini cuma proteksi UX.
+- [ ] Refresh halaman tidak me-logout user (restoreSession via token).
+- [ ] `isLoading` mencegah flicker redirect ke /login.
+- [ ] Login form memakai email/password demo; berhasil → kembali ke `from`.
+- [ ] Logout menghapus token.
+- [ ] Interceptor 401 → bersihkan token → redirect `/login`.
+- [ ] `DevRoleSwitcher` & `loginAs` sudah dihapus.
 
 ## Solusi
 
 ```bash
-git switch 03-auth-routing   # proteksi route sudah jalan + auth sungguhan di sini
+git switch 04-caching   # auth sungguhan sudah jalan di sini
 ```

@@ -1,5 +1,7 @@
 import { Route, Routes } from "react-router-dom";
 import Navbar from "./components/Navbar";
+import ProtectedRoute from "./components/ProtectedRoute";
+import PublicOnlyRoute from "./components/PublicOnlyRoute";
 import Home from "./pages/Home";
 import About from "./pages/About";
 import Products from "./pages/Products";
@@ -25,43 +27,26 @@ function App() {
         <Route path="/products" element={<Products />} />
         <Route path="/products/:productId" element={<ProductDetail />} />
 
-        {/*
-          TODO (branch 02): bungkus seluruh blok /dashboard dengan ProtectedRoute
-          supaya hanya bisa diakses setelah login:
-
-            <Route element={<ProtectedRoute />}>
-              <Route path="/dashboard" element={<DashboardLayout />}>
-                ...
-              </Route>
-            </Route>
-        */}
-        <Route path="/dashboard" element={<DashboardLayout />}>
-          <Route index element={<DashboardHome />} />
-          <Route path="orders" element={<Orders />} />
-          <Route path="orders/:orderId" element={<OrderDetail />} />
+        {/* Hanya untuk yang sudah login */}
+        <Route element={<ProtectedRoute />}>
+          <Route path="/dashboard" element={<DashboardLayout />}>
+            <Route index element={<DashboardHome />} />
+            <Route path="orders" element={<Orders />} />
+            <Route path="orders/:orderId" element={<OrderDetail />} />
+          </Route>
         </Route>
 
-        {/*
-          TODO (branch 02) — Latihan "Role Editor": /admin hanya boleh diakses admin.
-          Bungkus route /admin di bawah dengan ProtectedRoute + allowedRoles:
+        {/* Hanya admin */}
+        <Route element={<ProtectedRoute allowedRoles={["admin"]} />}>
+          <Route path="/admin" element={<Admin />} />
+        </Route>
 
-            <Route element={<ProtectedRoute allowedRoles={["admin"]} />}>
-              <Route path="/admin" element={<Admin />} />
-            </Route>
+        {/* Hanya untuk yang BELUM login */}
+        <Route element={<PublicOnlyRoute />}>
+          <Route path="/login" element={<Login />} />
+        </Route>
 
-          Pastikan editor BISA membuka /dashboard/orders tetapi TIDAK /admin
-          (→ diarahkan ke /unauthorized). Saat ini /admin belum terlindungi.
-        */}
-        <Route path="/admin" element={<Admin />} />
-
-        {/*
-          TODO (branch 02): bungkus /login dengan <PublicOnlyRoute /> agar user
-          yang sudah login tidak bisa membuka halaman login.
-        */}
-        <Route path="/login" element={<Login />} />
         <Route path="/unauthorized" element={<Unauthorized />} />
-
-        {/* --- 404 --- */}
         <Route path="*" element={<NotFound />} />
       </Routes>
     </>

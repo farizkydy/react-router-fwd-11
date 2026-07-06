@@ -1,18 +1,13 @@
-import { Outlet } from "react-router-dom";
+import { Navigate, Outlet } from "react-router-dom";
+import { useAuth } from "../context/MockAuthContext";
 
-// TODO (branch 02): implementasikan PublicOnlyRoute.
-//
 // Kebalikan ProtectedRoute: untuk halaman yang hanya boleh diakses user
-// yang BELUM login (mis. /login). Pola:
-//
-//   const { isAuthenticated, isLoading } = useAuth();
-//   if (isLoading)          return <FullPageSpinner />;
-//   if (isAuthenticated)    return <Navigate to="/dashboard" replace />;
-//   return <Outlet />;
-//
-// Lihat HINTS.md → bagian 3.
+// yang BELUM login (mis. /login).
 function PublicOnlyRoute() {
-  return <Outlet />; // TODO
+  const { isAuthenticated, isLoading } = useAuth();
+  if (isLoading) return <p className="status">Memuat…</p>;
+  if (isAuthenticated) return <Navigate to="/dashboard" replace />;
+  return <Outlet />;
 }
 
 export default PublicOnlyRoute;
