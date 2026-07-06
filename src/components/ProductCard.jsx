@@ -1,5 +1,13 @@
 import { formatRupiah } from "../api/mockApi";
 
+// TODO (branch 04): prefetch detail produk saat kartu di-hover agar halaman
+// detail terasa instan saat diklik. Lihat HINTS.md.
+//   const queryClient = useQueryClient();
+//   <div onMouseEnter={() => queryClient.prefetchQuery({
+//     queryKey: ["product", product.id],
+//     queryFn: () => fetchProduct(product.id),
+//   })}> ... </div>
+
 // Komponen presentasional murni. Navigasi ke halaman detail ditangani
 // di branch 01 (bungkus dengan <Link> / tombol useNavigate).
 function ProductCard({ product }) {

@@ -2,6 +2,12 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { fetchProduct, formatRupiah } from "../api/mockApi";
 
+// TODO (branch 04): ganti pengambilan data di useEffect berikut dengan useQuery
+// agar datanya ter-cache (tidak fetch ulang selama masih segar). Lihat HINTS.md.
+//   const { data: product, isLoading, isError } = useQuery({
+//     queryKey: ["product", productId],
+//     queryFn: () => fetchProduct(productId),
+//   });
 function ProductDetail() {
   const { productId } = useParams();
   const [product, setProduct] = useState(null);

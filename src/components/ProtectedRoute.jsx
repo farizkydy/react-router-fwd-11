@@ -1,5 +1,5 @@
 import { Navigate, Outlet, useLocation } from "react-router-dom";
-import { useAuth } from "../context/MockAuthContext";
+import { useAuth } from "../context/AuthContext";
 
 // "Gerbang" yang mengecek status auth sebelum merender child route-nya.
 function ProtectedRoute({ allowedRoles }) {

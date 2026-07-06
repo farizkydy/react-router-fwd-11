@@ -3,8 +3,6 @@ import MockAdapter from "axios-mock-adapter";
 import { loginApi, fetchProfileApi } from "./mockApi";
 
 // Instance axios untuk semua panggilan API ber-auth.
-// TODO branch 03: AuthContext sebaiknya memakai instance ini (api.post/api.get)
-// alih-alih memanggil mockApi langsung.
 export const api = axios.create({ baseURL: "/api" });
 
 // Mock backend (hanya untuk latihan). Di app sungguhan bagian ini tidak ada —
@@ -31,17 +29,15 @@ mock.onGet("/auth/me").reply(async (config) => {
   }
 });
 
-// TODO (branch 03) — Latihan slide 38:
-// Pasang response interceptor agar respon 401 (token expired) otomatis
-// membersihkan token & mengarahkan user ke /login:
-//
-//   api.interceptors.response.use(
-//     (res) => res,
-//     (error) => {
-//       if (error.response?.status === 401) {
-//         localStorage.removeItem("accessToken");
-//         window.location.href = "/login";
-//       }
-//       return Promise.reject(error);
-//     }
-//   );
+// Response interceptor: kalau ada respon 401 (token expired), bersihkan token
+// dan arahkan user ke /login. Mencegah user terjebak di state error.
+api.interceptors.response.use(
+  (res) => res,
+  (error) => {
+    if (error.response?.status === 401) {
+      localStorage.removeItem("accessToken");
+      window.location.href = "/login";
+    }
+    return Promise.reject(error);
+  }
+);

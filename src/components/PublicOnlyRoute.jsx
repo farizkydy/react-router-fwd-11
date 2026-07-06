@@ -1,5 +1,5 @@
 import { Navigate, Outlet } from "react-router-dom";
-import { useAuth } from "../context/MockAuthContext";
+import { useAuth } from "../context/AuthContext";
 
 // Kebalikan ProtectedRoute: untuk halaman yang hanya boleh diakses user
 // yang BELUM login (mis. /login).
