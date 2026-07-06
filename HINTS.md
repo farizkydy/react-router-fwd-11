@@ -1,244 +1,150 @@
-# HINTS — 01 Basic Routing
+# HINTS — 02 Protecting Routes
 
-> Kerjakan semua `// TODO` bertanda **(branch 01)**. Petunjuk di bawah tersusun
-> **3 level**: makin bawah makin jelas. Coba sebisanya pakai level 1–2 dulu.
-> **Solusi lengkap ada di branch `02-protecting-routes`.**
+> Routing dasar sudah jalan di branch ini. Sekarang kamu membatasi siapa boleh
+> membuka halaman apa. Kerjakan `// TODO` **(branch 02)**.
+> **Solusi lengkap ada di branch `03-auth-routing`.**
 
 ## Tujuan
 
-Memasang routing dasar memakai React Router: navigasi antar halaman tanpa reload
-(URL berubah, halaman berganti), baca data dinamis dari URL, dan susun layout
-bersama dengan nested route.
+Membuat pola proteksi route di sisi **client**: `ProtectedRoute` (harus login +
+boleh berbasis role) dan `PublicOnlyRoute` (jangan biarkan user yang sudah login
+membuka halaman login).
 
-API utama: `BrowserRouter`, `Routes`, `Route`, `Link`, `NavLink`, `useNavigate`,
-`useParams`, `useSearchParams`, `Outlet`.
+API utama: `Navigate`, `Outlet`, `useLocation` (dari react-router-dom) + `useAuth`
+(dari `MockAuthContext`).
+
+> ⚠️ Proteksi client hanya soal **UX**. Keamanan sungguhnya tetap harus divalidasi
+> di backend. Jangan percaya role di client untuk melindungi data.
+
+Cara menguji tanpa backend: pakai tombol **DEV · masuk sebagai** di kanan atas
+navbar untuk berganti role (User / Editor / Admin / Keluar).
 
 ---
 
-## 1. Pasang `BrowserRouter` (main.jsx)
+## 1. `ProtectedRoute` — `src/components/ProtectedRoute.jsx`
 
-**Level 1 — Konsep.** React Router butuh satu pembungkus di paling atas supaya
-semua komponen di dalamnya tahu halaman aktifnya mana.
+**Level 1 — Konsep.** Sebelum child route dirender, cek dulu: sedang loading?
+sudah login? role-nya boleh? Kalau tidak lolos, arahkan (redirect) ke halaman lain.
 
-**Level 2 — API.** Impor `BrowserRouter` dari `"react-router-dom"`, lalu bungkus
-`<App />`. Tanpa ini, hook seperti `useNavigate`/`useParams` akan error.
+**Level 2 — API.** Baca auth dari `useAuth()` dan lokasi dari `useLocation()`.
+- `isLoading` → tampilkan spinner (mencegah "flicker" redirect).
+- belum login → `<Navigate to="/login" state={{ from: location }} replace />`.
+- `allowedRoles` ada & `user.role` tidak termasuk → `<Navigate to="/unauthorized" replace />`.
+- lolos → `<Outlet />`.
 
 **Level 3 — Sketsa.**
 ```jsx
-import { BrowserRouter } from "react-router-dom";
+import { Navigate, Outlet, useLocation } from "react-router-dom";
+import { useAuth } from "../context/MockAuthContext";
 
-createRoot(document.getElementById("root")).render(
-  <StrictMode>
-    <BrowserRouter>
-      <App />
-    </BrowserRouter>
-  </StrictMode>
-);
-```
-
----
-
-## 2. Definisi `Routes` + halaman 404 (App.jsx)
-
-**Level 1 — Konsep.** App.jsx jadi "peta URL → komponen". Tiap URL dipetakan ke
-satu halaman. Ada satu route khusus untuk URL yang tidak cocok mana pun (404).
-
-**Level 2 — API.** Gunakan `<Routes>` berisi banyak `<Route path=... element=.../>`.
-Path `"*"` adalah catch-all → render `<NotFound />`. Ingat `import` halamannya.
-
-**Level 3 — Sketsa.**
-```jsx
-import { Routes, Route } from "react-router-dom";
-import Home from "./pages/Home";
-// ... impor halaman lainnya ...
-
-function App() {
-  return (
-    <Routes>
-      <Route path="/" element={<Home />} />
-      <Route path="/about" element={<About />} />
-      <Route path="/products" element={<Products />} />
-      <Route path="/products/:productId" element={<ProductDetail />} />
-      {/* route /dashboard: lihat bagian 7 (nested) */}
-      <Route path="*" element={<NotFound />} />
-    </Routes>
-  );
-}
-```
-
----
-
-## 3. Navbar dengan `Link` / `NavLink` (buat `src/components/Navbar.jsx`)
-
-**Level 1 — Konsep.** Pakai `<a>` biasa bikin halaman reload. React Router punya
-komponen khusus yang berganti halaman tanpa reload.
-
-**Level 2 — API.** `<Link to="...">` untuk navigasi biasa. `<NavLink>` sama
-seperti Link tapi tahu kalau URL-nya sedang aktif — bagus untuk menu yang
-disorot. `className` NavLink bisa terima fungsi `({ isActive }) => ...`.
-
-**Level 3 — Sketsa.** Tampilkan Navbar di App.jsx (di luar `<Routes>` agar selalu muncul).
-```jsx
-import { Link, NavLink } from "react-router-dom";
-
-function Navbar() {
-  return (
-    <header className="navbar">
-      <Link to="/" className="navbar__brand">🧭 Shop/Admin</Link>
-      <nav>
-        <NavLink to="/products" className={({ isActive }) => isActive ? "active" : ""}>
-          Produk
-        </NavLink>
-        <NavLink to="/dashboard" className={({ isActive }) => isActive ? "active" : ""}>
-          Dashboard
-        </NavLink>
-      </nav>
-    </header>
-  );
-}
-```
-(Tambahkan styling `.navbar` di `App.css` sesuai selera.)
-
----
-
-## 4. Navigasi imperatif dengan `useNavigate`
-
-**Level 1 — Konsep.** Kadang navigasi tidak dipicu klik link, tapi dari kode —
-mis. setelah klik tombol "Lihat detail".
-
-**Level 2 — API.** `const navigate = useNavigate();` lalu panggil `navigate("/path")`.
-
-**Level 3 — Sketsa.** (mis. di `Products.jsx` atau `Orders.jsx`)
-```jsx
-import { useNavigate } from "react-router-dom";
-const navigate = useNavigate();
-// pada kartu / baris:
-<button onClick={() => navigate(`/products/${product.id}`)}>Lihat</button>
-```
-Alternatif: bungkus kartu dengan `<Link to={...}>` (lihat bagian 3).
-
----
-
-## 5. Dynamic param dengan `useParams` — `ProductDetail.jsx` & `OrderDetail.jsx`
-
-**Level 1 — Konsep.** URL seperti `/products/p-01` punya segmen dinamis `p-01`.
-Cara baca segmen itu di dalam komponen?
-
-**Level 2 — API.** Nama param mengikuti `:nama` di definisi route. Route
-`/products/:productId` → `const { productId } = useParams();`. Lalu pakai `productId`
-itu untuk fetch data.
-
-**Level 3 — Sketsa.** (`ProductDetail.jsx`)
-```jsx
-import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
-import { fetchProduct, formatRupiah } from "../api/mockApi";
-
-function ProductDetail() {
-  const { productId } = useParams();
-  const [product, setProduct] = useState(null);
-  const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    let active = true;
-    fetchProduct(productId)
-      .then((data) => active && setProduct(data))
-      .finally(() => active && setIsLoading(false));
-    return () => { active = false; };
-  }, [productId]);
+function ProtectedRoute({ allowedRoles }) {
+  const { user, isAuthenticated, isLoading } = useAuth();
+  const location = useLocation();
 
   if (isLoading) return <p className="status">Memuat…</p>;
-  return (
-    <div className="page">
-      <h1>{product.emoji} {product.name}</h1>
-      <p>Kategori: {product.category}</p>
-      <p>Harga: {formatRupiah(product.price)}</p>
-      <p>{product.description}</p>
-    </div>
-  );
+  if (!isAuthenticated)
+    return <Navigate to="/login" state={{ from: location }} replace />;
+  if (allowedRoles && !allowedRoles.includes(user.role))
+    return <Navigate to="/unauthorized" replace />;
+
+  return <Outlet />;
 }
+export default ProtectedRoute;
 ```
-Lakukan hal serupa di `OrderDetail.jsx` (pakai `orderId`, panggil `fetchOrder`).
+
+**Kenapa `state={{ from: location }}`?** Supaya setelah login berhasil user bisa
+dikembalikan ke halaman yang asal mau dibuka. (Alur kembali itu sendiri diselesaikan di branch 03.)
+
+**Kenapa `isLoading` penting?** Saat halaman baru di-refresh, pengecekan auth
+belum tentu selesai. Tanpa `isLoading`, user yang sebenarnya sudah login bisa
+sempat di-redirect ke `/login` (flicker).
 
 ---
 
-## 6. Query string dengan `useSearchParams` — filter produk (`Products.jsx`)
+## 2. Bungkus `/dashboard` dengan `ProtectedRoute` (App.jsx)
 
-**Level 1 — Konsep.** Filter/sort/pagination idealnya disimpan di URL (contoh:
-`/products?category=keyboard`) supaya bisa di-share & di-bookmark.
+**Level 1 — Konsep.** Satu `ProtectedRoute` cukup melindungi banyak route
+sekaligus — taruh ia sebagai parent route.
 
-**Level 2 — API.** `const [searchParams, setSearchParams] = useSearchParams();`
-Baca: `searchParams.get("category")`. Filter daftar produk berdasarkan nilai itu.
+**Level 2 — API.** Jadikan `<Route element={<ProtectedRoute />}>` sebagai
+pembungkus, dan pindahkan route `/dashboard` beserta anak-anaknya ke dalamnya.
 
 **Level 3 — Sketsa.**
 ```jsx
-const [searchParams, setSearchParams] = useSearchParams();
-const activeCategory = searchParams.get("category") || "all";
-
-const visible = activeCategory === "all"
-  ? products
-  : products.filter((p) => p.category === activeCategory);
-
-// tombol filter:
-<button onClick={() => setSearchParams({ category: "keyboard" })}>Keyboard</button>
-<button onClick={() => setSearchParams({})}>Semua</button>
+<Route element={<ProtectedRoute />}>
+  <Route path="/dashboard" element={<DashboardLayout />}>
+    <Route index element={<DashboardHome />} />
+    <Route path="orders" element={<Orders />} />
+    <Route path="orders/:orderId" element={<OrderDetail />} />
+  </Route>
+</Route>
 ```
+Coba: belum login → buka `/dashboard` → harus diredirect ke `/login`.
 
 ---
 
-## 7. Nested routes + `Outlet` — DashboardLayout
+## 3. `PublicOnlyRoute` — `src/components/PublicOnlyRoute.jsx` (+ bungkus `/login`)
 
-**Level 1 — Konsep.** Semua halaman `/dashboard/*` berbagi sidebar yang sama.
-Kita buat satu layout, lalu child route dirender di dalam "slot" layout itu.
+**Level 1 — Konsep.** Kebalikan ProtectedRoute: kalau user sudah login dan
+membuka `/login`, arahkan dia ke `/dashboard`.
 
-**Level 2 — API.** Di App.jsx, route `/dashboard` berisi `<Route>` anak. Di
-`DashboardLayout.jsx`, render `<Outlet />` di tempat child harus tampil. Route
-`index` = yang dirender saat URL persis `/dashboard`.
+**Level 2 — API.** Sama baca `useAuth()`. Jika `isAuthenticated` →
+`<Navigate to="/dashboard" replace />`, selain itu `<Outlet />`.
 
-**Level 3 — Sketsa.** App.jsx:
+**Level 3 — Sketsa.**
 ```jsx
-<Route path="/dashboard" element={<DashboardLayout />}>
-  <Route index element={<DashboardHome />} />
-  <Route path="orders" element={<Orders />} />
-  <Route path="orders/:orderId" element={<OrderDetail />} />
+import { Navigate, Outlet } from "react-router-dom";
+import { useAuth } from "../context/MockAuthContext";
+
+function PublicOnlyRoute() {
+  const { isAuthenticated, isLoading } = useAuth();
+  if (isLoading) return <p className="status">Memuat…</p>;
+  if (isAuthenticated) return <Navigate to="/dashboard" replace />;
+  return <Outlet />;
+}
+export default PublicOnlyRoute;
+```
+Lalu di App.jsx: `<Route element={<PublicOnlyRoute />}><Route path="/login" element={<Login />} /></Route>`.
+
+---
+
+## 4. 🧪 Latihan "Role Editor" — `/admin` khusus admin
+
+**Tugas (sesuai slide):**
+- Tambahkan route `/admin` yang HANYA boleh dibuka `admin`.
+- Seorang **editor** boleh membuka `/dashboard/orders`.
+- Editor **tidak boleh** membuka `/admin` → harus diredirect ke `/unauthorized`.
+
+**Level 1 — Konsep.** `ProtectedRoute` sudah mendukung `allowedRoles`. Pakai itu
+untuk membatasi `/admin` hanya untuk admin.
+
+**Level 2 — API.** Bungkus `/admin` dengan
+`<ProtectedRoute allowedRoles={["admin"]} />`.
+
+**Level 3 — Sketsa.**
+```jsx
+<Route element={<ProtectedRoute allowedRoles={["admin"]} />}>
+  <Route path="/admin" element={<Admin />} />
 </Route>
 ```
-DashboardLayout.jsx:
-```jsx
-import { Outlet, NavLink } from "react-router-dom";
 
-function DashboardLayout() {
-  return (
-    <div className="dashboard-layout">
-      <aside className="dashboard-sidebar">
-        <h2>Dashboard</h2>
-        <NavLink to="/dashboard" end className={({isActive}) => isActive ? "active" : ""}>Ringkasan</NavLink>
-        <NavLink to="/dashboard/orders" className={({isActive}) => isActive ? "active" : ""}>Orders</NavLink>
-      </aside>
-      <main className="dashboard-main">
-        <Outlet />
-      </main>
-    </div>
-  );
-}
-```
-(Catatan: `end` di NavLink `/dashboard` agar tidak ikut aktif saat di `/dashboard/orders`.)
+**Uji:**
+1. Masuk sebagai **editor** → buka `/dashboard/orders` → ✅ boleh.
+2. Masih sebagai editor → buka `/admin` → harusnya ✅ redirect ke `/unauthorized`.
+3. Masuk sebagai **admin** → buka `/admin` → ✅ muncul.
 
 ---
 
 ## ✅ Ceklis selesai
 
-- [ ] `<BrowserRouter>` membalut `<App />` di main.jsx
-- [ ] Semua URL di App.jsx memetakan ke halaman yang benar
-- [ ] Navbar tampil di semua halaman; menu aktif tersorot
-- [ ] Klik produk → buka detail (URL berubah jadi `/products/:productId`)
-- [ ] Filter category mengubah URL (`?category=...`)
-- [ ] `/dashboard` punya sidebar + child route via `<Outlet />`
-- [ ] URL ngawur → tampil halaman 404
+- [ ] `ProtectedRoute` mengecek `isLoading`, `isAuthenticated`, dan `allowedRoles`.
+- [ ] Belum login akses `/dashboard` → redirect `/login` (membawa `state.from`).
+- [ ] `/admin` hanya untuk `admin`; editor → `/unauthorized`.
+- [ ] `/login` tidak bisa dibuka user yang sudah login (PublicOnlyRoute).
+- [ ] Tidak ada data rahasia yang benar-benar aman — ingat ini cuma proteksi UX.
 
 ## Solusi
 
-Bandingkan jawabanmu dengan branch berikutnya:
 ```bash
-git switch 02-protecting-routes   # routing dasar sudah selesai di sini
+git switch 03-auth-routing   # proteksi route sudah jalan + auth sungguhan di sini
 ```

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { fetchOrders, formatRupiah } from "../api/mockApi";
 
 function Orders() {
@@ -25,10 +26,10 @@ function Orders() {
       <h1>Orders</h1>
       <ul className="list">
         {orders.map((o) => (
-          // TODO (branch 01): buat baris ini bisa dibuka ke /dashboard/orders/:orderId.
-          //   Mis. bungkus <li> dengan <Link> atau tambah tombol + useNavigate().
           <li key={o.id} className="list__row">
-            <strong>{o.id}</strong>
+            <Link to={`/dashboard/orders/${o.id}`}>
+              <strong>{o.id}</strong>
+            </Link>
             <span>{o.date}</span>
             <span className={`badge badge--${o.status}`}>{o.status}</span>
             <span>{formatRupiah(o.total)}</span>

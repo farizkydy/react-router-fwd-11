@@ -1,16 +1,46 @@
-// TODO (branch 01):
-//   1. Ambil productId dari URL:  const { productId } = useParams();
-//   2. Fetch detail: fetchProduct(productId) di dalam useEffect, simpan ke state.
-//   3. Tampilkan name, category, price, description.
-//   4 (opsional, branch 01): baca ?variant=... memakai useSearchParams.
+import { useEffect, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { fetchProduct, formatRupiah } from "../api/mockApi";
+
 function ProductDetail() {
+  const { productId } = useParams();
+  const [product, setProduct] = useState(null);
+  const [error, setError] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    fetchProduct(productId)
+      .then((data) => {
+        if (!active) return;
+        setProduct(data);
+        setError(null);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(err.message);
+        setProduct(null);
+      })
+      .finally(() => active && setIsLoading(false));
+    return () => {
+      active = false;
+    };
+  }, [productId]);
+
+  if (isLoading) return <p className="status">Memuat produk…</p>;
+  if (error) return <p className="status error">{error}</p>;
+
   return (
     <div className="page">
-      <h1>Detail Produk</h1>
-      <p className="status">
-        🚧 Halaman ini belum diimplementasikan. Lihat <code>HINTS.md</code> di
-        branch <code>01-basic-routing</code>.
-      </p>
+      <Link to="/products" className="button">
+        ← Kembali ke produk
+      </Link>
+      <h1>
+        {product.emoji} {product.name}
+      </h1>
+      <p className="card__category">Kategori: {product.category}</p>
+      <p className="card__price">Harga: {formatRupiah(product.price)}</p>
+      <p>{product.description}</p>
     </div>
   );
 }

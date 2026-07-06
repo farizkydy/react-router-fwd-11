@@ -1,42 +1,70 @@
+import { Route, Routes } from "react-router-dom";
+import Navbar from "./components/Navbar";
+import Home from "./pages/Home";
+import About from "./pages/About";
+import Products from "./pages/Products";
+import ProductDetail from "./pages/ProductDetail";
+import DashboardLayout from "./pages/DashboardLayout";
+import DashboardHome from "./pages/DashboardHome";
+import Orders from "./pages/Orders";
+import OrderDetail from "./pages/OrderDetail";
+import Admin from "./pages/Admin";
+import Login from "./pages/Login";
+import Unauthorized from "./pages/Unauthorized";
+import NotFound from "./pages/NotFound";
 import "./App.css";
 
-// TODO (branch 01): ganti seluruh isi App() menjadi konfigurasi <Routes>.
-//   Kerangka target (lihat HINTS.md untuk petunjuk bertingkat):
-//
-//   <Routes>
-//     <Route path="/" element={<Home />} />
-//     <Route path="/about" element={<About />} />
-//     <Route path="/products" element={<Products />} />
-//     <Route path="/products/:productId" element={<ProductDetail />} />
-//     <Route path="/dashboard" element={<DashboardLayout />}>
-//       <Route index element={<DashboardHome />} />
-//       <Route path="orders" element={<Orders />} />
-//       <Route path="orders/:orderId" element={<OrderDetail />} />
-//     </Route>
-//     <Route path="*" element={<NotFound />} />
-//   </Routes>
-//
-//   Jangan lupa: pasang <BrowserRouter> di main.jsx dan buat <Navbar /> (Link/NavLink).
 function App() {
   return (
-    <div className="app-shell">
-      <header className="app-header">
-        <strong>🧭 Shop/Admin — Branch 01: Basic Routing</strong>
-      </header>
-      <main className="app-placeholder">
-        <h1>Waktunya memasang routing! 🧭</h1>
-        <p>
-          Buka <code>HINTS.md</code> lalu kerjakan semua <code>// TODO</code>{" "}
-          (branch 01). Tujuannya: halaman bisa dipindah lewat URL tanpa reload
-          penuh (SPA).
-        </p>
-        <p className="status">
-          Mulai dari: bungkus aplikasi dengan <code>&lt;BrowserRouter&gt;</code>{" "}
-          di <code>main.jsx</code>, lalu definisikan <code>&lt;Routes&gt;</code>{" "}
-          di <code>App.jsx</code>.
-        </p>
-      </main>
-    </div>
+    <>
+      <Navbar />
+      <Routes>
+        {/* --- Route publik --- */}
+        <Route path="/" element={<Home />} />
+        <Route path="/about" element={<About />} />
+        <Route path="/products" element={<Products />} />
+        <Route path="/products/:productId" element={<ProductDetail />} />
+
+        {/*
+          TODO (branch 02): bungkus seluruh blok /dashboard dengan ProtectedRoute
+          supaya hanya bisa diakses setelah login:
+
+            <Route element={<ProtectedRoute />}>
+              <Route path="/dashboard" element={<DashboardLayout />}>
+                ...
+              </Route>
+            </Route>
+        */}
+        <Route path="/dashboard" element={<DashboardLayout />}>
+          <Route index element={<DashboardHome />} />
+          <Route path="orders" element={<Orders />} />
+          <Route path="orders/:orderId" element={<OrderDetail />} />
+        </Route>
+
+        {/*
+          TODO (branch 02) — Latihan "Role Editor": /admin hanya boleh diakses admin.
+          Bungkus route /admin di bawah dengan ProtectedRoute + allowedRoles:
+
+            <Route element={<ProtectedRoute allowedRoles={["admin"]} />}>
+              <Route path="/admin" element={<Admin />} />
+            </Route>
+
+          Pastikan editor BISA membuka /dashboard/orders tetapi TIDAK /admin
+          (→ diarahkan ke /unauthorized). Saat ini /admin belum terlindungi.
+        */}
+        <Route path="/admin" element={<Admin />} />
+
+        {/*
+          TODO (branch 02): bungkus /login dengan <PublicOnlyRoute /> agar user
+          yang sudah login tidak bisa membuka halaman login.
+        */}
+        <Route path="/login" element={<Login />} />
+        <Route path="/unauthorized" element={<Unauthorized />} />
+
+        {/* --- 404 --- */}
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+    </>
   );
 }
 

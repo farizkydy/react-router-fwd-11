@@ -1,20 +1,24 @@
-// Layout bersama untuk semua route di bawah /dashboard.
-//
-// TODO (branch 01):
-//   1. Impor <Outlet /> dari react-router-dom.
-//   2. Render <Outlet /> di dalam <main> — di situlah child route tampil.
-//   3. Ganti placeholder sidebar memakai <NavLink to="/dashboard"> dan
-//      <NavLink to="/dashboard/orders"> (manfaatkan isActive untuk styling).
+import { NavLink, Outlet } from "react-router-dom";
+
 function DashboardLayout() {
+  const linkClass = ({ isActive }) =>
+    isActive ? "navbar__link active" : "navbar__link";
+
   return (
     <div className="dashboard-layout">
       <aside className="dashboard-sidebar">
         <h2>Dashboard</h2>
-        <p className="status">Navigasi sidebar akan dibuat di branch 01.</p>
+        <nav className="dashboard-nav">
+          <NavLink to="/dashboard" end className={linkClass}>
+            Ringkasan
+          </NavLink>
+          <NavLink to="/dashboard/orders" className={linkClass}>
+            Orders
+          </NavLink>
+        </nav>
       </aside>
       <main className="dashboard-main">
-        {/* TODO (branch 01): <Outlet /> */}
-        <p className="status">Konten child route akan tampil di sini.</p>
+        <Outlet />
       </main>
     </div>
   );

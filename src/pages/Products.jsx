@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { fetchProducts } from "../api/mockApi";
 import ProductCard from "../components/ProductCard";
 
@@ -6,6 +7,8 @@ function Products() {
   const [products, setProducts] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const category = searchParams.get("category") || "all";
 
   useEffect(() => {
     let active = true;
@@ -21,19 +24,33 @@ function Products() {
   if (isLoading) return <p className="status">Memuat produk…</p>;
   if (error) return <p className="status error">Gagal memuat produk: {error}</p>;
 
+  const categories = ["all", ...new Set(products.map((p) => p.category))];
+  const visible =
+    category === "all"
+      ? products
+      : products.filter((p) => p.category === category);
+
   return (
     <div className="page">
       <h1>Produk</h1>
 
-      {/* TODO (branch 01): filter category memakai useSearchParams.
-            Contoh URL: /products?category=keyboard
-            Baca: const [searchParams] = useSearchParams(); */}
+      <div className="filters">
+        {categories.map((c) => (
+          <button
+            key={c}
+            className={"button" + (category === c ? " button--primary" : "")}
+            onClick={() => setSearchParams(c === "all" ? {} : { category: c })}
+          >
+            {c}
+          </button>
+        ))}
+      </div>
 
       <div className="grid">
-        {products.map((p) => (
-          // TODO (branch 01): bungkus kartu ini agar bisa dibuka ke /products/:id.
-          //   Pilihan: <Link to={`/products/${p.id}`}>  atau  tombol + useNavigate().
-          <ProductCard key={p.id} product={p} />
+        {visible.map((p) => (
+          <Link key={p.id} to={`/products/${p.id}`} className="card-link">
+            <ProductCard product={p} />
+          </Link>
         ))}
       </div>
     </div>
