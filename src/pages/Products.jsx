@@ -1,28 +1,20 @@
-import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { fetchProducts } from "../api/mockApi";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { fetchProduct, fetchProducts } from "../api/mockApi";
 import ProductCard from "../components/ProductCard";
 
 function Products() {
-  const [products, setProducts] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const category = searchParams.get("category") || "all";
+  const queryClient = useQueryClient();
 
-  useEffect(() => {
-    let active = true;
-    fetchProducts()
-      .then((data) => active && setProducts(data))
-      .catch((err) => active && setError(err.message))
-      .finally(() => active && setIsLoading(false));
-    return () => {
-      active = false;
-    };
-  }, []);
+  const { data: products = [], isLoading, isError } = useQuery({
+    queryKey: ["products"],
+    queryFn: fetchProducts,
+  });
 
   if (isLoading) return <p className="status">Memuat produk…</p>;
-  if (error) return <p className="status error">Gagal memuat produk: {error}</p>;
+  if (isError) return <p className="status error">Gagal memuat produk.</p>;
 
   const categories = ["all", ...new Set(products.map((p) => p.category))];
   const visible =
@@ -48,9 +40,20 @@ function Products() {
 
       <div className="grid">
         {visible.map((p) => (
-          <Link key={p.id} to={`/products/${p.id}`} className="card-link">
-            <ProductCard product={p} />
-          </Link>
+          // Prefetch detail saat hover → klik terasa instan.
+          <div
+            key={p.id}
+            onMouseEnter={() =>
+              queryClient.prefetchQuery({
+                queryKey: ["product", p.id],
+                queryFn: () => fetchProduct(p.id),
+              })
+            }
+          >
+            <Link to={`/products/${p.id}`} className="card-link">
+              <ProductCard product={p} />
+            </Link>
+          </div>
         ))}
       </div>
     </div>

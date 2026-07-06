@@ -1,34 +1,17 @@
-import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import { fetchOrder, formatRupiah } from "../api/mockApi";
 
 function OrderDetail() {
   const { orderId } = useParams();
-  const [order, setOrder] = useState(null);
-  const [error, setError] = useState(null);
-  const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    let active = true;
-    fetchOrder(orderId)
-      .then((data) => {
-        if (!active) return;
-        setOrder(data);
-        setError(null);
-      })
-      .catch((err) => {
-        if (!active) return;
-        setError(err.message);
-        setOrder(null);
-      })
-      .finally(() => active && setIsLoading(false));
-    return () => {
-      active = false;
-    };
-  }, [orderId]);
+  const { data: order, isLoading, isError } = useQuery({
+    queryKey: ["order", orderId],
+    queryFn: () => fetchOrder(orderId),
+  });
 
   if (isLoading) return <p className="status">Memuat order…</p>;
-  if (error) return <p className="status error">{error}</p>;
+  if (isError || !order)
+    return <p className="status error">Gagal memuat order.</p>;
 
   return (
     <div className="page">

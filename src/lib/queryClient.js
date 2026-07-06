@@ -1,8 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 
-// Cache "server state" untuk seluruh aplikasi.
-// TODO (branch 04): bungkus <App> dengan
-//   <QueryClientProvider client={queryClient}>  di main.jsx.
+// Cache "server state" untuk seluruh aplikasi. Dipasang sebagai
+// <QueryClientProvider client={queryClient}> di main.jsx.
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {

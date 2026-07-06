@@ -1,40 +1,17 @@
-import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import { fetchProduct, formatRupiah } from "../api/mockApi";
 
-// TODO (branch 04): ganti pengambilan data di useEffect berikut dengan useQuery
-// agar datanya ter-cache (tidak fetch ulang selama masih segar). Lihat HINTS.md.
-//   const { data: product, isLoading, isError } = useQuery({
-//     queryKey: ["product", productId],
-//     queryFn: () => fetchProduct(productId),
-//   });
 function ProductDetail() {
   const { productId } = useParams();
-  const [product, setProduct] = useState(null);
-  const [error, setError] = useState(null);
-  const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    let active = true;
-    fetchProduct(productId)
-      .then((data) => {
-        if (!active) return;
-        setProduct(data);
-        setError(null);
-      })
-      .catch((err) => {
-        if (!active) return;
-        setError(err.message);
-        setProduct(null);
-      })
-      .finally(() => active && setIsLoading(false));
-    return () => {
-      active = false;
-    };
-  }, [productId]);
+  const { data: product, isLoading, isError } = useQuery({
+    queryKey: ["product", productId],
+    queryFn: () => fetchProduct(productId),
+  });
 
   if (isLoading) return <p className="status">Memuat produk…</p>;
-  if (error) return <p className="status error">{error}</p>;
+  if (isError || !product)
+    return <p className="status error">Gagal memuat produk.</p>;
 
   return (
     <div className="page">
