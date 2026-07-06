@@ -1,4 +1,6 @@
 import { Outlet } from "react-router-dom";
+import { useAuth } from "../context/MockAuthContext";
+import { Navigate } from "react-router-dom";
 
 // TODO (branch 02): implementasikan PublicOnlyRoute.
 //
@@ -12,7 +14,10 @@ import { Outlet } from "react-router-dom";
 //
 // Lihat HINTS.md → bagian 3.
 function PublicOnlyRoute() {
-  return <Outlet />; // TODO
+    const { isAuthenticated, isLoading } = useAuth();
+  if (isLoading)          return <p>Memuat…</p>;
+  if (isAuthenticated)    return <Navigate to="/dashboard" replace />;
+  return <Outlet />;
 }
 
 export default PublicOnlyRoute;

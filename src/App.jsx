@@ -13,6 +13,8 @@ import Login from "./pages/Login";
 import Unauthorized from "./pages/Unauthorized";
 import NotFound from "./pages/NotFound";
 import "./App.css";
+import ProtectedRoute from "./components/ProtectedRoute";
+import PublicOnlyRoute from "./components/PublicOnlyRoute";
 
 function App() {
   return (
@@ -35,10 +37,14 @@ function App() {
               </Route>
             </Route>
         */}
-        <Route path="/dashboard" element={<DashboardLayout />}>
-          <Route index element={<DashboardHome />} />
-          <Route path="orders" element={<Orders />} />
-          <Route path="orders/:orderId" element={<OrderDetail />} />
+        <Route element={
+          <ProtectedRoute />
+        }>
+          <Route path="/dashboard" element={<DashboardLayout />}>
+            <Route index element={<DashboardHome />} />
+            <Route path="orders" element={<Orders />} />
+            <Route path="orders/:orderId" element={<OrderDetail />} />
+          </Route>
         </Route>
 
         {/*
@@ -52,13 +58,17 @@ function App() {
           Pastikan editor BISA membuka /dashboard/orders tetapi TIDAK /admin
           (→ diarahkan ke /unauthorized). Saat ini /admin belum terlindungi.
         */}
-        <Route path="/admin" element={<Admin />} />
+        <Route element={<ProtectedRoute allowedRoles={["admin"]} />}>
+              <Route path="/admin" element={<Admin />} />
+            </Route>
 
         {/*
           TODO (branch 02): bungkus /login dengan <PublicOnlyRoute /> agar user
           yang sudah login tidak bisa membuka halaman login.
         */}
-        <Route path="/login" element={<Login />} />
+        <Route element={<PublicOnlyRoute />}>
+          <Route path="/login" element={<Login />} />
+        </Route>
         <Route path="/unauthorized" element={<Unauthorized />} />
 
         {/* --- 404 --- */}

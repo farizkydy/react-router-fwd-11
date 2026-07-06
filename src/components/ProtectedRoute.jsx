@@ -1,4 +1,7 @@
 import { Outlet } from "react-router-dom";
+import { useAuth } from "../context/MockAuthContext";
+import { useLocation } from "react-router-dom";
+import { Navigate } from "react-router-dom";
 
 // TODO (branch 02): implementasikan ProtectedRoute.
 //
@@ -23,8 +26,15 @@ import { Outlet } from "react-router-dom";
 //
 // Catatan: versi lengkap menerima props { allowedRoles }. Stub ini sengaja
 // masih kosong (lewat semua) sampai kamu implementasi cek di atas.
-function ProtectedRoute() {
-  return <Outlet />; // TODO: ganti dengan logika di atas
+function ProtectedRoute({ allowedRoles}) {
+    const { user, isAuthenticated, isLoading } = useAuth();
+    const location = useLocation();
+
+    if (isLoading)                       return <p>Memuat…</p>   // atau <p>Memuat…</p>
+    if (!isAuthenticated)                return <Navigate to="/login" state={{ from: location }} replace />;
+    if (allowedRoles && !allowedRoles.includes(user.role))
+                                        return <Navigate to="/unauthorized" replace />;
+    return <Outlet />;
 }
 
 export default ProtectedRoute;
