@@ -1,7 +1,7 @@
 function Home() {
   return (
     <div className="page">
-      <h1>Selamat datang di Shop/Admin 🛒</h1>
+      <h1>Selamat datang di Shop/Adminss 🛒</h1>
       <p>
         Aplikasi latihan untuk mentoring <strong>React Routing</strong>.
         Gunakan navigasi di atas untuk berpindah halaman.
